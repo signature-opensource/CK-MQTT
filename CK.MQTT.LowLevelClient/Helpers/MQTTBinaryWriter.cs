@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -30,28 +31,50 @@ public static class MQTTBinaryWriter
         return buffer[(i + 1)..];
     }
 
-    static readonly Range[] _invalidRanges = { new( 0x0001, 0x001F ), new( 0xD800, 0xDFFF ), new( 0x0000, 0x0000 ), new( 0x007F, 0x009F ) };
-
-    static bool IsInvalidString( string str )
+    internal static bool ContainsInvalidMQTTCodePoint( ReadOnlySpan<char> chars )
     {
-        foreach( char c in str )
+        while( !chars.IsEmpty )
         {
-            foreach( var range in _invalidRanges )
+            OperationStatus status = Rune.DecodeFromUtf16( chars, out Rune rune, out int charsConsumed );
+            if( status != OperationStatus.Done || IsInvalidMQTTRune( rune.Value ) )
             {
-                int cInt = c;
-                if( cInt >= range.Start.Value && cInt <= range.End.Value ) return true;
+                return true;
             }
+            chars = chars[charsConsumed..];
         }
         return false;
     }
 
-    static bool StringTooLong( string str ) => str.Length > ushort.MaxValue;
+    static bool IsInvalidMQTTRune( int codePoint )
+        => codePoint <= 0x001F
+           || (codePoint >= 0x007F && codePoint <= 0x009F)
+           || (codePoint >= 0xFDD0 && codePoint <= 0xFDEF)
+           || (codePoint & 0xFFFE) == 0xFFFE;
+
+    static bool StringTooLong( string str, out int utf8ByteCount )
+    {
+        if( ContainsInvalidMQTTCodePoint( str.AsSpan() ) )
+        {
+            utf8ByteCount = 0;
+            throw new ArgumentException( "The string contain invalid chars." );
+        }
+        utf8ByteCount = Encoding.UTF8.GetByteCount( str );
+        return utf8ByteCount > ushort.MaxValue;
+    }
 
     [MethodImpl( MethodImplOptions.NoInlining )]
     public static void ThrowIfInvalidMQTTString( string str )
     {
-        if( StringTooLong( str ) ) throw new ArgumentException( "Serializing a string that is longer than 65535 chars." );
-        if( IsInvalidString( str ) ) throw new ArgumentException( "The string contain invalid chars." );
+        _ = ValidateAndGetUtf8ByteCount( str );
+    }
+
+    static int ValidateAndGetUtf8ByteCount( string str )
+    {
+        if( StringTooLong( str, out int utf8ByteCount ) )
+        {
+            throw new ArgumentException( "Serializing a string that is longer than 65535 UTF-8 bytes." );
+        }
+        return utf8ByteCount;
     }
 
     /// <summary>
@@ -62,12 +85,12 @@ public static class MQTTBinaryWriter
     /// <returns>The <paramref name="buffer"/> but sliced after the writtens bytes (2+ the number of bytes in the string).</returns>
     public static Span<byte> WriteMQTTString( this Span<byte> buffer, string str )
     {
-        ThrowIfInvalidMQTTString( str );
-        BinaryPrimitives.WriteUInt16BigEndian( buffer, (ushort)str.Length ); //Write the string length.
-        buffer = buffer[2..];//slice out the uint16.
-        if( str.Length == 0 ) return buffer;//if the string is empty, simply return the remaining buffer.
-        int copyAmount = Encoding.UTF8.GetBytes( str.AsSpan(), buffer );//mqtt string are utf8. http://docs.oasis-open.org/mqtt/mqtt/v3.1.1/errata01/os/mqtt-v3.1.1-errata01-os-complete.html#_UTF-8_encoded_strings_
-        return buffer[copyAmount..];//slice out what we written.
+        int utf8ByteCount = ValidateAndGetUtf8ByteCount( str );
+        BinaryPrimitives.WriteUInt16BigEndian( buffer, (ushort)utf8ByteCount ); // Write the UTF-8 byte length.
+        buffer = buffer[2..]; // slice out the uint16.
+        if( utf8ByteCount == 0 ) return buffer; // if the string is empty, simply return the remaining buffer.
+        int copyAmount = Encoding.UTF8.GetBytes( str.AsSpan(), buffer ); // mqtt string are utf8. http://docs.oasis-open.org/mqtt/mqtt/v3.1.1/errata01/os/mqtt-v3.1.1-errata01-os-complete.html#_UTF-8_encoded_strings_
+        return buffer[copyAmount..]; // slice out what we written.
     }
 
     public static Span<byte> WriteBinaryData( this Span<byte> span, ReadOnlyMemory<byte> memory )

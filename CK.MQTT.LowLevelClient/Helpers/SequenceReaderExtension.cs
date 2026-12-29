@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using System.Text;
 
 namespace CK.MQTT;
@@ -10,6 +11,8 @@ namespace CK.MQTT;
 /// </summary>
 public static class SequenceReaderExtensions
 {
+    static readonly UTF8Encoding _strictUtf8 = new( encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true );
+
     /// <summary>
     /// <see cref="SequenceReaderExtensions.TryReadBigEndian(ref SequenceReader{byte}, out short)"/> but casted to <see cref="ushort"/>
     /// </summary>
@@ -38,8 +41,23 @@ public static class SequenceReaderExtensions
             value = null;
             return false;
         }
-        unreadSeq = reader.UnreadSequence.Slice( 0, length );
-        value = Encoding.UTF8.GetString( in unreadSeq );
+        unreadSeq = unreadSeq.Slice( 0, length );
+        string decoded;
+        try
+        {
+            decoded = _strictUtf8.GetString( in unreadSeq );
+        }
+        catch( DecoderFallbackException )
+        {
+            throw new ProtocolViolationException( "MQTT string contains ill-formed UTF-8 bytes." );
+        }
+
+        if( MQTTBinaryWriter.ContainsInvalidMQTTCodePoint( decoded.AsSpan() ) )
+        {
+            throw new ProtocolViolationException( "MQTT string contains forbidden Unicode code points." );
+        }
+
+        value = decoded;
         reader.Advance( length );
         return true;
     }
