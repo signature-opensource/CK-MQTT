@@ -34,7 +34,7 @@ public static class MQTTClient
         public MQTTClientBuilder WithAutoReconnect()
             => new MQTTClientBuilder( _config, true );
 
-        public IMQTT3Client Build()
+        public MQTTClientAgent Build()
         {
             var messageWorker = new MessageWorker();
 
