@@ -98,6 +98,7 @@ public abstract class MQTTIdStore<T> : ILocalPacketStore
         Debug.Assert( !state.HasFlag( QoSState.Dropped ) );
         return state;
     }
+    public abstract ProtocolLevel ProtocolLevel { get; }
     public bool IsRevivedSession { get; set; }
 
     /// <summary>
@@ -168,6 +169,12 @@ public abstract class MQTTIdStore<T> : ILocalPacketStore
     {
         await DoResetAsync( _idStore._entries );
         _idStore.Reset();
+    }
+
+    public virtual ValueTask ResetAsync( ProtocolConfiguration pConfig )
+    {
+        IsRevivedSession = false;
+        return ResetAsync();
     }
 
     protected abstract ValueTask<IOutgoingPacket> DoStorePacketAsync( IOutgoingPacket packet );

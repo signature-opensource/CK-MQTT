@@ -7,6 +7,7 @@ namespace CK.MQTT.Stores;
 
 public interface ILocalPacketStore : IDisposable
 {
+    ProtocolLevel ProtocolLevel { get; }
     bool IsRevivedSession { get; set; }
 
     ValueTask<(Task<object?> ackTask, IOutgoingPacket packetToSend)> StoreMessageAsync( IOutgoingPacket packet, QualityOfService qos );
@@ -24,5 +25,6 @@ public interface ILocalPacketStore : IDisposable
 
     ValueTask<(IOutgoingPacket? outgoingPacket, TimeSpan timeUntilAnotherRetry)> GetPacketToResendAsync();
     ValueTask ResetAsync();
+    ValueTask ResetAsync( ProtocolConfiguration pConfig );
 
 }

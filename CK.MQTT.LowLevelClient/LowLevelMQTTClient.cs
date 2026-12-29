@@ -53,6 +53,15 @@ public sealed class LowLevelMQTTClient : MessageExchanger, IMQTT3Client
         Debug.Assert( CloseToken.IsCancellationRequested );
         try
         {
+            bool protocolLevelChanged = LocalPacketStore.ProtocolLevel != PConfig.ProtocolLevel
+                || RemotePacketStore.ProtocolLevel != PConfig.ProtocolLevel;
+            if( protocolLevelChanged )
+            {
+                await LocalPacketStore.ResetAsync( PConfig );
+                await RemotePacketStore.ResetAsync( PConfig.ProtocolLevel );
+                cleanSession = true;
+            }
+
             await Channel.StartAsync( cancellationToken ); // Will create the connection to server.
 
             using( CancellationTokenSource timeoutCts = Config.TimeUtilities.CreateCTS( cancellationToken, Config.WaitTimeoutMilliseconds ) )
@@ -77,10 +86,10 @@ public sealed class LowLevelMQTTClient : MessageExchanger, IMQTT3Client
 
             if( cleanSession && res.SessionState != SessionState.CleanSession )
                 return await ConnectExitAsync( ConnectError.ProtocolError, DisconnectReason.ProtocolError );
-            await RemotePacketStore.ResetAsync(); // ids shouldn't be kept.
+            await RemotePacketStore.ResetAsync( PConfig.ProtocolLevel ); // ids shouldn't be kept.
             if( res.SessionState == SessionState.CleanSession )
             {
-                await LocalPacketStore.ResetAsync();
+                await LocalPacketStore.ResetAsync( PConfig );
             }
 
             if( res.Error != ConnectError.None )

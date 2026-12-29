@@ -11,6 +11,7 @@ namespace CK.MQTT.Stores;
 /// </remarks>
 public interface IRemotePacketStore : IDisposable
 {
+    ProtocolLevel ProtocolLevel { get; }
     bool IsRevivedSession { get; set; }
     ValueTask StoreIdAsync( int id );
 
@@ -19,4 +20,5 @@ public interface IRemotePacketStore : IDisposable
     bool Empty { get; }
 
     ValueTask ResetAsync();
+    ValueTask ResetAsync( ProtocolLevel protocolLevel );
 }

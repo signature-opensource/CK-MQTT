@@ -16,7 +16,9 @@ namespace CK.MQTT;
 /// </summary>
 public class MemoryPacketStore : MQTTIdStore<MemoryPacketStore.StoredPacket>
 {
-    readonly ProtocolConfiguration _pConfig;
+    ProtocolConfiguration _pConfig;
+
+    public override ProtocolLevel ProtocolLevel => _pConfig.ProtocolLevel;
 
     public struct StoredPacket : IDisposable
     {
@@ -41,6 +43,12 @@ public class MemoryPacketStore : MQTTIdStore<MemoryPacketStore.StoredPacket>
         : base( packetIdMaxValue, config )
     {
         _pConfig = pConfig;
+    }
+
+    public override ValueTask ResetAsync( ProtocolConfiguration pConfig )
+    {
+        _pConfig = pConfig;
+        return base.ResetAsync( pConfig );
     }
 
     /// <inheritdoc/>

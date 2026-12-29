@@ -15,8 +15,8 @@ public class TestStoreFactory : IStoreFactory
     public ValueTask<(ILocalPacketStore, IRemotePacketStore)> CreateAsync( ProtocolConfiguration pConfig, MQTT3ConfigurationBase config, string storeId, bool resetStore, CancellationToken cancellationToken )
         => new(
             (
-                new MemoryPacketStore( ProtocolConfiguration.MQTT3, _config, ushort.MaxValue ),
-                new MemoryPacketIdStore()
+                new MemoryPacketStore( pConfig, _config, ushort.MaxValue ),
+                new MemoryPacketIdStore( pConfig.ProtocolLevel )
             )
         );
 }

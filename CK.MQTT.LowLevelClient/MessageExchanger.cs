@@ -28,7 +28,7 @@ public abstract class MessageExchanger : IConnectedMessageSender
         Sink = sink;
         sink.Sender = this;
         Channel = channel;
-        RemotePacketStore = remotePacketStore ?? new MemoryPacketIdStore();
+        RemotePacketStore = remotePacketStore ?? new MemoryPacketIdStore( pConfig.ProtocolLevel );
         LocalPacketStore = localPacketStore ?? new MemoryPacketStore( pConfig, Config, ushort.MaxValue );
     }
 

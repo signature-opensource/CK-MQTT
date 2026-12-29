@@ -11,6 +11,13 @@ public class MemoryPacketIdStore : IRemotePacketStore
 {
     readonly HashSet<int> _ids = new();
 
+    public MemoryPacketIdStore( ProtocolLevel protocolLevel = ProtocolLevel.MQTT3 )
+    {
+        ProtocolLevel = protocolLevel;
+    }
+
+    public ProtocolLevel ProtocolLevel { get; private set; }
+
     public bool IsRevivedSession { get; set; }
 
     /// <inheritdoc/>
@@ -32,6 +39,14 @@ public class MemoryPacketIdStore : IRemotePacketStore
     {
         _ids.Clear();
         return new ValueTask();
+    }
+
+    /// <inheritdoc/>
+    public ValueTask ResetAsync( ProtocolLevel protocolLevel )
+    {
+        ProtocolLevel = protocolLevel;
+        IsRevivedSession = false;
+        return ResetAsync();
     }
 
 

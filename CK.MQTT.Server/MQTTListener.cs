@@ -104,9 +104,15 @@ public abstract class MQTTListenerBase : IDisposable
                 return;
             }
 
+            ProtocolConfiguration pConfig = ProtocolConfiguration.FromProtocolLevel( protocolLevel );
             (ILocalPacketStore localStore, IRemotePacketStore remoteStore) = await _storeFactory.CreateAsync(
-                ProtocolConfiguration.FromProtocolLevel( protocolLevel ), Config, connectHandler.ClientId,
+                pConfig, Config, connectHandler.ClientId,
                 connectHandler.CleanSession, cancellationToken );
+            if( localStore.ProtocolLevel != protocolLevel || remoteStore.ProtocolLevel != protocolLevel )
+            {
+                await localStore.ResetAsync( pConfig );
+                await remoteStore.ResetAsync( protocolLevel );
+            }
             // ownership of channel and security manager is now transferred to the CreateClientAsync implementation.
             var channelCopy =
                 channel; // We copy the reference so these objects are not cleaned if the cancellationToken is triggered.
